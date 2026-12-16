@@ -1,0 +1,526 @@
+openapi: 3.1.0
+info:
+  title: SFC Dashboard API
+  version: 1.1.0
+  description: |
+    SRv6 SFC(Service Function Chaining) 可視化・操作用ダッシュボードにおいて，SRv6ポリシーの制御，およびSFCノードステータス管理を行うためのAPI仕様書．
+    リアルタイムなSegment List及びトラフィック量，Switcherの状態等はWebSocketを介して配信される．
+servers:
+  - url: /api/v1
+    description: 開発環境 及び mockサーバーのベースURL
+
+paths:
+  /ui/config:
+    get:
+      summary: UI構成データの取得
+      description: 画面構成に必要なUIテーマ，フロントエンド側で有効化する機能フラグの一覧を取得する．
+      responses:
+        '200':
+          description: UI構成データを正常に取得
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  theme:
+                    type: string
+                    default: "dark"
+                  refreshInterval:
+                    type: integer
+                    description: データ定期更新間隔(millisecond)
+                  features:
+                    type: array
+                    items:
+                      type: string
+                    description: 有効化するフロントエンドの機能リスト
+              examples:
+                default_config:
+                  value:
+                    theme: "dark"
+                    refreshInterval: 5000
+                    features:
+                      - "segmentlist-control"
+                      - "segmentlist-monitoring"
+                      - "topology-view"
+
+  /topology:
+    get:
+      summary: ネットワークトポロジ情報の取得
+      description: ダッシュボード上に描画するレイヤ，各種ノードとリンク(パス)の情報を含んだトポロジーデータを一括で取得する．
+      responses:
+        '200':
+          description: トポロジ情報を正常に取得
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes:
+                    type: array
+                    description: SRv6 SFCを構成するすべてのノードのリスト
+                    items:
+                      $ref: '#/components/schemas/Node'
+                  links:
+                    type: array
+                    description: ノード間の接続情報を表すリンクのリスト
+                    items:
+                      $ref: '#/components/schemas/Link'
+              examples:
+                flat_topology:
+                  value:
+                    nodes:
+                      - id: "kait_camera"
+                        name: "KAIT 8Kカメラ"
+                        type: "video_src"
+                        location: "厚木(神奈川)"
+                        #image_url: "https://example.com/icons/camera_4k.png"
+                        encap_node_id: "sagamihara_encap"
+                      - id: "sagamihara_encap"
+                        name: "SRv6 Encap"
+                        type: "srv6"
+                        role: "encap"
+                        location: "相模原(神奈川)"
+                        image_url: "https://example.com/icons/encap.png"
+                      - id: "makuhari_camera"
+                        name: "幕張 8Kカメラ"
+                        type: "video_src"
+                        location: "幕張メッセ(千葉)"
+                        #image_url: "https://example.com/icons/camera_4k.png"
+                        encap_node_id: "makuhari_encap"
+                      - id: "makuhari_encap"
+                        name: "SRv6 Encap"
+                        type: "srv6"
+                        role: "encap"
+                        location: "幕張メッセ(千葉)"
+                        image_url: "https://example.com/icons/encap.png"
+                      - id: "ginoza_camera"
+                        name: "宜野座 8Kカメラ"
+                        type: "video_src"
+                        location: "宜野座(沖縄)"
+                        #image_url: "https://example.com/icons/camera_4k.png"
+                        encap_node_id: "dojima_encap"
+                      - id: "dojima_encap"
+                        name: "SRv6 Encap"
+                        type: "srv6"
+                        role: "encap"
+                        location: "堂島(大阪)"
+                        image_url: "https://example.com/icons/encap.png"
+                      - id: "sagamihara_switcher"
+                        name: "Switcher"
+                        type: "srv6"
+                        role: "switcher"
+                        location: "相模原(神奈川)"
+                        image_url: "https://example.com/icons/switcher.png"
+                      - id: "saporo_switcher"
+                        name: "Switcher"
+                        type: "srv6"
+                        role: "switcher"
+                        location: "札幌(北海道)"
+                        image_url: "https://example.com/icons/switcher.png"
+                      - id: "sagamihara_vvf_transcoder"
+                        name: "Transcoder"
+                        type: "srv6"
+                        role: "video_function"
+                        location: "相模原(神奈川)"
+                        image_url: "https://example.com/icons/transcoder.png"
+                      - id: "sagamihara_color_changer"
+                        name: "Color Changer"
+                        type: "srv6"
+                        role: "video_function"
+                        location: "相模原(神奈川)"
+                        image_url: "https://example.com/icons/color_changer.png"
+                      - id: "sagamihara_caption_adder"
+                        name: "Caption Adder"
+                        type: "srv6"
+                        role: "video_function"
+                        location: "相模原(神奈川)"
+                        image_url: "https://example.com/icons/caption_adder.png"
+                      - id: "makuhari_decap"
+                        name: "SRv6 Decap"
+                        type: "srv6"
+                        role: "decap"
+                        location: "幕張メッセ(千葉)"
+                        image_url: "https://example.com/icons/decap.png"
+                      - id: "makuhari_display"
+                        name: "8Kモニタ"
+                        type: "video_dest"
+                        location: "幕張メッセ(千葉)"
+                        #image_url: "https://example.com/icons/display.png"
+                        decap_node_id: "makuhari_decap"
+                    links:
+                      - id: "link-100G-8KDG-Caption-to-100G-8KDG-Decap-a"
+                        source: "100G-8KDG-Caption"
+                        target: "100G-8KDG-Decap"
+                        active_streams: 8
+                        status: "healthy"
+                        is_selected: true
+                      - id: "link-100G-8KDG-ColorChanger-to-100G-8KDG-Caption-a"
+                        source: "100G-8KDG-ColorChanger"
+                        target: "100G-8KDG-Caption"
+                        active_streams: 8
+                        status: "healthy"
+                        is_selected: true
+                      - id: "link-100G-8KDG-Switcher-Sapporo-to-100G-8KDG-ColorChanger-a"
+                        source: "100G-8KDG-Switcher-Sapporo"
+                        target: "100G-8KDG-ColorChanger"
+                        active_streams: 8
+                        status: "healthy"
+                        is_selected: true
+                      - id: "link-ginoza-encap-to-100G-8KDG-Switcher-Sapporo-a"
+                        source: "ginoza-encap"
+                        target: "100G-8KDG-Switcher-Sapporo"
+                        active_streams: 8
+                        status: "healthy"
+                        is_selected: true
+                      - id: "link-kait-encap-to-100G-8KDG-Switcher-Sapporo-b"
+                        source: "kait-encap"
+                        target: "100G-8KDG-Switcher-Sapporo"
+                        active_streams: 8
+                        status: "healthy"
+                        is_selected: false
+                      - id: "link-makuhari-encap-to-100G-8KDG-Switcher-Sapporo-c"
+                        source: "makuhari-encap"
+                        target: "100G-8KDG-Switcher-Sapporo"
+                        active_streams: 8
+                        status: "healthy"
+                        is_selected: false
+
+  /srv6/config/switcher_to_decap:
+    post:
+      summary: SRv6 Encapポリシーの設定(Switcher→Decap用)
+      description: クライアントから送信されたSwitcher以降のノードIDリストに基づき，メインストリームのencapノードが持つSegment Listを更新し，新たなSFCパスを構築する．
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - node_ids
+              properties:
+                node_ids:
+                  type: array
+                  items:
+                    type: string
+                  description: SwitcherよりもあとのSFC経路を構成するノードIDの配列
+                dry_run:
+                  type: boolean
+                  description: trueの場合，設定注入は行わずバリデーションのみ実行する
+                  default: false
+
+  /srv6/policies:
+    post:
+      summary: SRv6ポリシーの作成及び適用
+      description: クライアントから送信されたSRv6ポリシー定義に基づいて，encapノードのSegment Listを更新し，SFCパスを構築する．
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - nodeList
+              properties:
+                nodeList:
+                  type: array
+                  description: 'Node IDのリスト．'
+                  items:
+                    type: string
+            examples:
+              example_policy:
+                value:
+                  nodeList:
+                    - "100G-8KDG-Switcher-Sagami"
+                    - "100G-8KDG-Caption"
+                    - "100G-8KDG-Decap-Makuhari"
+      responses:
+        '201':
+          description: SRv6ポリシーが正常に適用された
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: 作成されたSRv6ポリシーの一意識別子
+                  status:
+                    type: string
+                    enum: [applied, pending, failed]
+                    description: SRv6ポリシーの適用結果
+              examples:
+                success_response:
+                  value:
+                    id: "policy_12345"
+                    status: "applied"
+        '400':
+          description: リクエストの形式が不正
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: エラーメッセージ
+              examples:
+                invalid_request:
+                  value:
+                    error: "Invalid request format: nodeList is required and must be an array of strings."
+        '500':
+          description: サーバー内部エラー
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    description: エラーメッセージ
+              examples:
+                server_error:
+                  value:
+                    error: "Internal server error while applying SRv6 policy."
+
+  /srv6/nodes/{node_id}:
+    get:
+      summary: SFCノードの詳細情報の取得
+      description: 指定されたノードIDに対応するSFCノードの詳細情報を取得する．
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 取得対象のノードの一意識別子 (e.g., "kait_camera", "sagamihara_encap", "saporo_switcher")
+      responses:
+        '200':
+          description: ノードの詳細情報を正常に取得
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: ノードの一意識別子
+                  name:
+                    type: string
+                    description: ノードの表示名
+                  role:
+                    type: string
+                    description: SRv6ノードの役割 (encap, decap, switcher, video_function)
+                  interfaces:
+                    type: array
+                    description: ノードが持つインターフェースのリスト
+                    items:
+                      type: string
+                  localSidTable:
+                    type: array
+                    description: ノードに設定されているSRv6のLocal SID Table
+                    items:
+                      type: object
+                      properties:
+                        sid:
+                          type: string
+                          description: 'Local SIDを表す文字列 (e.g., "2001:db8::1")'
+                        function:
+                          type: string
+                          description: Local SIDに関連付けられた機能 (e.g., "End.DX4", "End.DX6", "End.DX2V")
+                        targetInterface:
+                          type: string
+                          description: Local SIDが関連付けられた転送先インターフェース (e.g., "eth0", "eth1")
+                  vmStatus:
+                    type: object
+                    description: ノードがVM上で稼働している場合のVMの状態情報
+                    properties:
+                      cpuCores:
+                        type: integer
+                        description: VMに割り当てられたCPUコア数
+                      memoryGb:
+                        type: integer
+                        description: VMに割り当てられたメモリ量(GB)
+                      diskGb:
+                        type: integer
+                        description: VMに割り当てられたディスク容量(GB)
+                  description:
+                    type: string
+                    description: ノードの詳細説明
+              examples:
+                sagamihara_encap_details:
+                  value:
+                    id: "sagamihara_encap"
+                    name: "SRv6 Encap"
+                    role: "encap"
+                    interfaces: ["eth0", "eth1"]
+                    localSidTable:
+                      - sid: "2001:db8::1"
+                        function: "End.DX4"
+                        targetInterface: "eth0"
+                    vmStatus:
+                      cpuCores: 4
+                      memoryGb: 16
+                      diskGb: 100
+                    description: "相模原に設置されたSRv6エンキャップノード"
+
+  /srv6/encap_segmentlist/{node_id}:
+    get:
+      summary: SFC Encapノードのセグメントリストを取得
+      description: 指定されたEncapノードIDに対応するセグメントリストを取得する．
+      parameters:
+        - name: node_id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: 取得対象のノードの一意識別子 (e.g., "kait_encap", "ginoza_encap")
+      responses:
+        '200':
+          description: ノードのセグメントリストを取得
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  NodeId:
+                    type: string
+                    description: ノードの一意識別子
+                  SegmentList:
+                    type: array
+                    description: SRv6ノードに関連付けられたセグメントリスト
+                    items:
+                      type: string
+
+
+  /ws/stream:
+    get:
+      summary: リアルテレメトリ用WebSocketエンドポイント
+      description: |
+        クライアントがこのエンドポイントにWebSocket接続することで，SRv6 SFCのリアルタイムな状態更新を受信できる．
+        配信されるデータには，Segment Listの変更，トラフィック量の変化，Switcherの状態変化などが含まれる．
+        フロントエンドはこのエンドポイントに対し，HTTP Upgrade要求を行い，常時接続を確立します．
+      responses:
+        '101':
+          description: Switching Protocols (WebSocketプロトコルへの切り替えに成功)
+
+components:
+  schemas:
+    Node:
+      description: ノードのポリモーフィックスキーマ．typeによって保持する要素が変化する．
+      oneOf:
+        - $ref: '#/components/schemas/VideoSrcNode'
+        - $ref: '#/components/schemas/Srv6Node'
+        - $ref: '#/components/schemas/VideoDestNode'
+      discriminator:
+        propertyName: type
+        mapping:
+          video_src: '#/components/schemas/VideoSrcNode'
+          srv6: '#/components/schemas/Srv6Node'
+          video_dest: '#/components/schemas/VideoDestNode'
+
+    BaseNode:
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - location
+      properties:
+        id:
+          type: string
+          description: ノードの一意識別子 (e.g., "kait_camera", "sagamihara_encap", "saporo_switcher")
+        name:
+          type: string
+          description: ノードの表示名
+        type:
+          type: string
+          enum: [video_src, srv6, video_dest]
+          description: ノードの種類
+        location:
+          type: string
+          description: ノードの位置情報 (e.g., {"厚木(神奈川)", "幕張メッセ(千葉)"})
+
+    VideoSrcNode:
+      allOf:
+        - $ref: '#/components/schemas/BaseNode'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [video_src]
+            image_url:
+              type: string
+              format: uri
+              description: 映像送信元ノードのアイコン画像のURL
+            encap_node_id:
+              type: string
+              description: 映像送信元ノードに対応するSRv6エンキャップノードのID
+
+    Srv6Node:
+      allOf:
+        - $ref: '#/components/schemas/BaseNode'
+        - type: object
+          required:
+            - role
+          properties:
+            type:
+              type: string
+              enum: [srv6]
+            role:
+              type: string
+              enum: [encap, decap, switcher, video_function, final_function]
+              description: 'SRv6ノードの役割 (encap:SRv6エンキャップノード, decap:SRv6デキャップノード, switcher:SRv6スイッチャー, video_function:SRv6ビデオ処理ノード)'
+            image_url:
+              type: string
+              format: uri
+              description: SRv6ノードのアイコン画像のURL
+            sids:
+              type: array
+              description: SRv6ノードに関連付けられたSIDのリスト
+              items:
+                type: string
+
+    VideoDestNode:
+      allOf:
+        - $ref: '#/components/schemas/BaseNode'
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [video_dest]
+            image_url:
+              type: string
+              format: uri
+              description: 映像宛先ノードのアイコン画像のURL
+            decap_node_id:
+              type: string
+              description: 映像宛先ノードに対応するSRv6デキャップノードのID
+
+    Link:
+      type: object
+      description: ノード間の接続情報を表すスキーマ．sourceとtargetはノードIDを参照する．
+      required:
+        - id
+        - source
+        - target
+        - active_streams
+        - status
+        - is_selected
+      properties:
+        id:
+          type: string
+          description: リンクの一意識別子
+        source:
+          type: string
+          description: リンクの送信元ノードのID
+        target:
+          type: string
+          description: リンクの宛先ノードのID
+        active_streams:
+          type: integer
+          description: リンク上を流れるアクティブな映像ストリームの数
+        status:
+          type: string
+        is_selected:
+          type: boolean
+          description: 現在選択されている経路かどうかを示すフラグ

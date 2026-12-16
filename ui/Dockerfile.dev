@@ -1,0 +1,8 @@
+FROM node:26-slim
+WORKDIR /app
+RUN npm install -g corepack
+RUN corepack enable
+COPY package.json pnpm-lock.yaml* ./
+RUN corepack prepare && pnpm install --frozen-lockfile
+COPY . .
+CMD ["pnpm", "run", "dev", "--host", "0.0.0.0"]

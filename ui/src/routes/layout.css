@@ -1,0 +1,65 @@
+@import url('https://fonts.googleapis.com/css2?family=Dosis:wght@200..800&family=IBM+Plex+Sans+JP&family=M+PLUS+2:wght@100..900&family=Quicksand:wght@300..700&family=Raleway:ital,wght@0,100..900;1,100..900&display=swap');
+@import 'tailwindcss';
+@import '@xyflow/svelte/dist/style.css';
+@plugin '@tailwindcss/forms';
+@plugin '@tailwindcss/typography';
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+}
+
+body,
+html {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+
+  .svelte-flow__background pattern circle,
+  .svelte-flow__background pattern path,
+  .svelte-flow__controls button,
+  .svelte-flow__controls button svg,
+  .svelte-flow__minimap,
+  .svelte-flow__minimap-mask,
+  .svelte-flow__minimap-node,
+  .svelte-flow__edge path {
+    @apply transition-colors duration-200;
+  }
+}
+
+/* light mode */
+:root {
+  --app-bg-canvas: var(--color-neutral-100);
+  --app-bg-surface: var(--color-white);
+  --app-text-main: var(--color-neutral-900);
+  --app-text-hover: var(--color-neutral-400);
+  --app-text-muted: var(--color-neutral-500);
+  --app-border-line: var(--color-neutral-300);
+  --xy-background-pattern-color: var(--color-neutral-300);
+  --xy-minimap-mask-bg: rgba(255, 255, 255, 0.7);
+}
+
+/* dark mode */
+:root.dark {
+  --app-bg-canvas: var(--color-neutral-950);
+  --app-bg-surface: var(--color-neutral-800);
+  --app-text-main: var(--color-neutral-100);
+  --app-text-hover: var(--color-neutral-400);
+  --app-text-muted: var(--color-neutral-400);
+  --app-border-line: var(--color-neutral-700);
+  --xy-background-pattern-color: var(--color-neutral-700);
+  --xy-minimap-mask-bg: rgba(0, 0, 0, 0.7);
+}
+
+@theme {
+  --color-canvas: var(--app-bg-canvas);
+  --color-surface: var(--app-bg-surface);
+  --color-main: var(--app-text-main);
+  --color-hover: var(--app-text-hover);
+  --color-muted: var(--app-text-muted);
+  --color-line: var(--app-border-line);
+
+  --font-sans: 'M PLUS 2', ui-sans-serif, system-ui, sans-serif;
+}

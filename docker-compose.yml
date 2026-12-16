@@ -1,0 +1,115 @@
+x-api-base: &api-base
+  build:
+    context: ./api
+    dockerfile: Dockerfile.dev
+  volumes:
+    - ./api:/app
+  networks:
+    default:
+      aliases:
+        - api
+
+x-nginx-base: &nginx-base
+  image: nginx:1.31.0
+  ports:
+    - "8080:8080"
+
+services:
+  #-- API and UI prod services ---
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+    expose:
+      - "8080"
+    volumes:
+      - ./api/config:/app/config
+    networks:
+      default:
+        aliases:
+          - api
+    profiles:
+      - "prod"
+
+  ui:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    profiles:
+      - "prod"
+  #-- Prod services end ---
+
+
+  ui-full:
+    build:
+      context: ./ui
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./ui:/app
+      - /app/node_modules
+    environment:
+      - PUBLIC_API_URL=http://localhost:8080
+      - CI=true
+    profiles:
+      - "full"
+      - "full-dummy"
+      - "full-node-dummy"
+    networks:
+      default:
+        aliases:
+          - ui
+
+  api-full:
+    <<: *api-base
+    profiles:
+      - "full"
+
+  api-all-dummy:
+    <<: *api-base
+    command: air -- --all-dummy
+    profiles:
+      - "full-dummy"
+
+  api-node-dummy:
+    <<: *api-base
+    command: air -- --node-dummy
+    profiles:
+      - "full-node-dummy"
+
+  nginx-mock:
+    <<: *nginx-base
+    volumes:
+      - ./nginx/mock_default.conf:/etc/nginx/conf.d/default.conf
+    profiles:
+      - "mock"
+
+  nginx-full:
+    <<: *nginx-base
+    volumes:
+      - ./nginx/full_default.conf:/etc/nginx/conf.d/default.conf
+    profiles:
+      - "full"
+      - "full-dummy"
+      - "full-node-dummy"
+
+  mock-api:
+    image: stoplight/prism:latest
+    command: mock --multiprocess=false -h 0.0.0.0 -p 8080 /docs/openapi.yaml
+    volumes:
+      - ./docs:/docs
+    profiles:
+      - "mock"
+    networks:
+      default:
+        aliases:
+          - api
