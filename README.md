@@ -1,60 +1,60 @@
 # d4s
-SRv6-DASH4SFC (Dashboard for Service Function Chaining) は，SRv6を用いたサービスファンクションチェイニング(SFC)を動的に制御・可視化するためのシステムです．  
-このリポジトリには，フロントエンド(SvelteKit)，バックエンド(Go)，及びローカル開発/モック環境を統合的に管理するためのDocker Compose環境が含まれています．
+SRv6-DASH4SFC (Dashboard for Service Function Chaining) is a system that dynamically controls and visualizes Service Function Chaining (SFC) over SRv6.  
+This repository contains the frontend (SvelteKit), the backend (Go), and a Docker Compose environment that manages local development and mock environments in one place.
 
-## プロファイル概要
-本プロジェクトでは，用途に合わせて`docker compose`の`--profile`オプションを切り替えることで，柔軟に環境を切り替えできます．
+## Profiles
+Switch the `--profile` option of `docker compose` to choose the environment that fits your purpose.
 
-| プロファイル名 | 用途 | 起動する主なコンテナ |
+| Profile | Purpose | Main containers |
 | :--- | :--- | :--- |
-| **`prod`** | **本番環境（推奨）**<br>自律制御を前提とした，最も軽量で堅牢な構成． | `ui` (Nginx統合), `api` (Goバイナリ) |
-| **`full`** | **フル開発環境**<br>フロントエンドとバックエンドの両方を開発する際に使用． | `ui-full`, `api-full`, `nginx-full` |
-| **`full-dummy`** | **フル開発環境（全ダミーデータ）**<br>外部システムに依存せず，すべての状態（ノード/リンク）をダミーデータでテスト． | `ui-full`, `api-all-dummy`, `nginx-full` |
-| **`full-node-dummy`** | **フル開発環境（ノードのみダミー）**<br>ノード状態のみダミーを注入し，他は実環境と連携してテスト． | `ui-full`, `api-node-dummy`, `nginx-full` |
-| **`mock`** | **UI開発用モック環境**<br>Prismを使用したOpenAPIベースのAPIモックサーバー．UIの開発に特化． | `mock-api`, `nginx-mock` |
+| **`prod`** | **Production (recommended)**<br>The lightest and most robust setup, intended for autonomous operation. | `ui` (with Nginx), `api` (Go binary) |
+| **`full`** | **Full development**<br>For developing both the frontend and the backend. | `ui-full`, `api-full`, `nginx-full` |
+| **`full-dummy`** | **Full development (all dummy data)**<br>Tests every state (nodes / links) with dummy data, without any external system. | `ui-full`, `api-all-dummy`, `nginx-full` |
+| **`full-node-dummy`** | **Full development (dummy nodes only)**<br>Injects dummy data for node states only and works with the real environment for the rest. | `ui-full`, `api-node-dummy`, `nginx-full` |
+| **`mock`** | **Mock for UI development**<br>An API mock server generated from OpenAPI with Prism, dedicated to UI development. | `mock-api`, `nginx-mock` |
 
-## 起動方法
+## Getting Started
 
-### 1. 本番環境
-ビルド済みの静的ファイルと最適化されたバイナリを使用し，Nginxにルーティングを集約した本番向けの構成です．  
+### 1. Production
+A production setup that serves prebuilt static files and an optimized binary, with all routing in Nginx.  
 ```bash
 docker compose --profile prod up -d --build
 ```
-### 2. 開発環境 (Development)
-Svelteのホットリロードや，Goの `air` による自動再コンパイルが有効になります．用途に応じてプロファイルを指定してください．
+### 2. Development
+Enables Svelte hot reload and automatic Go recompilation with `air`. Choose the profile that fits your purpose.
 
 ```bash
-# 通常のフル開発環境
+# Standard full development environment
 docker compose --profile full up -d --build
 
-# 外部依存をなくしたダミーデータ環境での起動
+# Dummy data environment without external dependencies
 docker compose --profile full-dummy up -d --build
 ```
-* **UIアクセス:** `http://localhost:5173`
-* **APIアクセス (Nginx経由):** `http://localhost:8080/api/`
+* **UI:** `http://localhost:5173`
+* **API (through Nginx):** `http://localhost:8080/api/`
 
-### 3. モック環境 (Mock)
-バックエンドの実装を待たずに，OpenAPI仕様書 (`docs/openapi.yaml`) に基づくモックAPIを使用してUI開発を進める場合に使用します．
+### 3. Mock
+Use this to develop the UI against a mock API based on the OpenAPI specification (`docs/openapi.yaml`) without waiting for the backend.
 
 ```bash
 docker compose --profile mock up -d
 ```
-* **APIアクセス (モック):** `http://localhost:8080/`
+* **API (mock):** `http://localhost:8080/`
 
-## 環境の停止・破棄
+## Stopping and Cleaning Up
 
-起動したプロファイルに合わせてコンテナを停止・削除します．ボリューム（`node_modules`など）を完全にクリーンアップしたい場合は `-v` を付与してください．
+Stop and remove the containers of the profile you started. Add `-v` to also remove the volumes (such as `node_modules`).
 
 ```bash
-# 停止と削除
+# Stop and remove
 docker compose --profile <profile_name> down
 
-# ボリュームごと完全に初期化する場合
+# Reset completely, including volumes
 docker compose --profile <profile_name> down -v
 ```
 
-## アーキテクチャの特長
+## Architecture Highlights
 
-* **Zero-Touchな本番運用:** 本番 (`prod`) プロファイルでは，UIの配信とAPIへのリバースプロキシを単一のNginxコンテナに集約し，保守性と堅牢性を極限まで高めています．
-* **エイリアスを利用した高度なルーティング:** `default` ネットワークの `aliases: - api` を活用することで，Nginxの設定ファイルを変更することなく，起動したプロファイルに応じてアクセス先（本物のGo API，ダミーAPI，モックAPI）をシームレスに切り替えます．
-* **ホットリロード対応の設定管理:** バックエンド (`api`) は `config/config.yaml` の変更を監視し，再起動なしで自律的に内部状態（ポーリング間隔やトポロジー設定など）を更新・ブロードキャストします．
+* **Zero-touch production operation:** The production (`prod`) profile puts UI delivery and the reverse proxy to the API into a single Nginx container for maintainability and robustness.
+* **Routing with network aliases:** With `aliases: - api` on the `default` network, requests go to the real Go API, the dummy API, or the mock API depending on the started profile, without changing the Nginx configuration.
+* **Hot-reloaded configuration:** The backend (`api`) watches `config/config.yaml` and, without a restart, updates its internal state (polling interval, topology settings, etc.) and broadcasts it.
